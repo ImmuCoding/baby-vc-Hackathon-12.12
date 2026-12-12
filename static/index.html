@@ -8,30 +8,46 @@
 </head>
 <body>
   <header>
-    <div class="brand">Why Labz</div>
+    <div class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 28 9v14l-12 7-12-7V9Z"/><path d="M4 9l12 7 12-7M16 16v14"/></svg><span>Why Labz</span></div>
     <div id="status" class="status"></div>
   </header>
   <div id="warning" class="warning" hidden></div>
 
   <main id="start" class="screen">
-    <h1>Why Labz</h1>
-    <p class="lead">A live interviewer that asks an expert why, while they work.</p>
-    <form id="startForm">
-      <label>Task name <input name="task" required maxlength="200" placeholder="Fixing a bike chain"></label>
-      <label>Expert role <input name="expert_role" required maxlength="200" placeholder="Bicycle mechanic"></label>
-      <label>Years of experience <input name="experience_years" type="number" required min="0" max="80" step="0.5"></label>
-      <label class="check">
-        <input name="consent" type="checkbox" required>
-        <span>I agree to be recorded. Files are saved on this machine. In live mode, camera frames and transcript text are sent to Anthropic for analysis, and Chrome speech recognition sends audio to Google.</span>
-      </label>
-      <button class="primary" type="submit">Start</button>
-    </form>
+    <div class="hero">
+      <div class="visual"><svg class="art" viewBox="0 0 420 420" aria-hidden="true"><circle class="ring" cx="210" cy="210" r="196"/><path class="ring" d="M0 210h420M210 0v420"/><g transform="translate(0 150)"><path class="face" d="M210 40 370 120 210 200 50 120Z"/><path class="side" d="M50 120v22l160 80v-22ZM370 120v22l-160 80v-22Z"/></g><g transform="translate(0 92)"><path class="face" d="M210 40 370 120 210 200 50 120Z"/><path class="side" d="M50 120v22l160 80v-22ZM370 120v22l-160 80v-22Z"/></g><g transform="translate(0 34)"><path class="face" d="M210 40 370 120 210 200 50 120Z"/><path class="side" d="M50 120v22l160 80v-22ZM370 120v22l-160 80v-22Z"/><ellipse class="lens" cx="210" cy="120" rx="58" ry="29"/><ellipse class="lens" cx="210" cy="120" rx="36" ry="18"/><ellipse class="dot" cx="210" cy="120" rx="12" ry="6"/><path class="wire" d="M122 120c24-22 40-30 60-30M238 150c24 0 44-10 62-30"/></g><circle class="node" cx="210" cy="14" r="3"/><circle class="node" cx="210" cy="406" r="3"/></svg></div>
+      <div class="intro">
+        <h1>Capture what experts <br>know but never say</h1>
+        <p class="lead">A live interviewer that watches the work and asks why, at the right moment.</p>
+        <form id="startForm" class="card">
+          <label>Task name <input name="task" required maxlength="200" placeholder="Fixing a bike chain"></label>
+          <div class="row">
+            <label>Expert role <input name="expert_role" required maxlength="200" placeholder="Bicycle mechanic"></label>
+            <label>Years of experience <input name="experience_years" type="number" required min="0" max="80" step="0.5" placeholder="12"></label>
+          </div>
+          <label class="check">
+            <input name="consent" type="checkbox" required>
+            <span>I agree to be recorded. Files are saved on this machine. In live mode, camera frames and transcript text are sent to Anthropic for analysis, and Chrome speech recognition sends audio to Google.</span>
+          </label>
+          <button class="primary" type="submit">Start session <span aria-hidden="true">&#8250;</span></button>
+        </form>
+      </div>
+    </div>
+    <svg class="flow" viewBox="0 0 1200 80" preserveAspectRatio="none" aria-hidden="true">
+      <path class="base" d="M0 79h1200"/><path class="lit" d="M0 1h430c60 0 40 78 110 78h240"/>
+    </svg>
+    <div class="bento">
+      <div class="card feature"><div class="cardhead"><span class="num">01</span><h2>Watches</h2></div><svg class="icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5 41 15v18L24 43 7 33V15Z"/><path d="M7 15l17 10 17-10M24 25v18"/><circle cx="24" cy="25" r="3"/></svg><p>Frames, motion and sound show when something just happened.</p></div>
+      <div class="card feature"><div class="cardhead"><span class="num">02</span><h2>Asks</h2></div><svg class="icon" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19"/><ellipse cx="24" cy="24" rx="9" ry="19"/><path d="M5 24h38M8 14h32M8 34h32"/></svg><p>One short question, only during a natural pause.</p></div>
+      <div class="card feature"><div class="cardhead"><span class="num">03</span><h2>Keeps</h2></div><svg class="icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M10 10h28v28H10Z"/><path d="M15 15h18v18H15Z"/><path d="M20 20h8v8h-8Z"/><path d="M10 10l10 10M38 10 28 20M38 38 28 28M10 38l10-10"/></svg><p>A Skill Card for people and a dataset for machines.</p></div>
+    </div>
   </main>
 
   <main id="live" class="screen" hidden>
-    <div id="banner" class="banner">Watching. Work as you normally would and talk if you like.</div>
+    <div class="card question"><span class="num">Q</span><div id="banner" class="banner">Watching. Work as you normally would and talk if you like.</div></div>
     <div class="grid">
-      <section>
+      <section class="card">
+        <div class="cardhead"><span class="num">01</span><h2>Camera</h2></div>
         <video id="preview" autoplay muted playsinline></video>
         <div class="meter" title="Audio level"><div id="level"></div></div>
         <div id="chips" class="chips"></div>
@@ -41,36 +57,43 @@
           <button id="endBtn" class="danger">End session</button>
         </div>
       </section>
-      <section class="side">
-        <h2>Transcript</h2>
-        <div id="transcript" class="transcript"></div>
-        <form id="typeForm"><input id="typed" autocomplete="off" placeholder="No speech recognition? Type here and press Enter"></form>
-        <h2>Captured moments</h2>
-        <div id="timeline" class="timeline"><p class="empty">No moments captured yet.</p></div>
-      </section>
+      <div class="stack">
+        <section class="card">
+          <div class="cardhead"><span class="num">02</span><h2>Transcript</h2></div>
+          <div id="transcript" class="transcript"></div>
+          <form id="typeForm"><input id="typed" autocomplete="off" placeholder="No speech recognition? Type here and press Enter"></form>
+        </section>
+        <section class="card">
+          <div class="cardhead"><span class="num">03</span><h2>Captured moments</h2></div>
+          <div id="timeline" class="timeline"><p class="empty">No moments captured yet.</p></div>
+        </section>
+      </div>
     </div>
   </main>
 
-  <main id="replay" class="screen" hidden>
-    <h2>Replay interview</h2>
+  <main id="replay" class="screen narrow" hidden>
+    <h1>Replay interview</h1>
     <p id="replayProgress" class="lead"></p>
-    <img id="replayImage" alt="Frame from the moment being discussed">
-    <div id="replayQuestion" class="banner"></div>
-    <div id="replayAnswer" class="transcript short"></div>
-    <form id="replayTypeForm"><input id="replayTyped" autocomplete="off" placeholder="Speak your answer, or type it and press Enter"></form>
-    <div class="controls">
-      <button id="replayNext" class="primary">Next</button>
-      <button id="replaySkip">Skip</button>
+    <div class="card">
+      <img id="replayImage" alt="Frame from the moment being discussed">
+      <div id="replayQuestion" class="banner"></div>
+      <div id="replayAnswer" class="transcript short"></div>
+      <form id="replayTypeForm"><input id="replayTyped" autocomplete="off" placeholder="Speak your answer, or type it and press Enter"></form>
+      <div class="controls">
+        <button id="replayNext" class="primary">Next <span aria-hidden="true">&#8250;</span></button>
+        <button id="replaySkip">Skip</button>
+      </div>
     </div>
   </main>
 
   <main id="summary" class="screen" hidden>
-    <h2 id="summaryTitle">Session summary</h2>
+    <h1 id="summaryTitle">Session summary</h1>
     <div id="counts" class="chips"></div>
     <div id="downloads" class="controls"></div>
-    <div id="summaryTimeline" class="timeline tall"></div>
-    <h2>Skill card</h2>
-    <pre id="skillCard"></pre>
+    <div class="grid even">
+      <section class="card"><div class="cardhead"><span class="num">01</span><h2>Timeline</h2></div><div id="summaryTimeline" class="timeline tall"></div></section>
+      <section class="card"><div class="cardhead"><span class="num">02</span><h2>Skill card</h2></div><pre id="skillCard"></pre></section>
+    </div>
     <div class="controls"><button id="newBtn">New session</button></div>
   </main>
 
