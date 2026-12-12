@@ -69,3 +69,21 @@ def review_answer(payload):
           "feel" if re.search(r"feel|tight|loose|resist|soft|hard", answer, re.I) else \
           "see" if re.search(r"see|look|colou?r", answer, re.I) else "rule"
     return {"vague": False, "followup_question": "", "knowledge": [{"topic": payload["question"], "summary": answer, "cue_type": cue}]}
+
+
+def clock(seconds):
+    return f"{int(seconds // 60):02d}:{int(seconds % 60):02d}"
+
+
+def replay_plan(payload):
+    open_moments = [m for m in payload["moments"] if not m.get("answered")]
+    open_moments.sort(key=lambda m: (bool(m.get("question")), m.get("importance", 0)), reverse=True)
+    items = []
+    for m in sorted(open_moments[:5], key=lambda m: m["t_seconds"]):
+        items.append({
+            "moment_id": m["id"],
+            "question": f"At {clock(m['t_seconds'])} you {m.get('action_label') or 'changed pace'}. What did you notice?",
+            "question_type": m.get("question_type") or "sensory_cue",
+            "importance": m.get("importance") or 7,
+        })
+    return {"items": items}

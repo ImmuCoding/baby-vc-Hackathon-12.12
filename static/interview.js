@@ -32,7 +32,7 @@ W.speak = (text) => new Promise((resolve) => {
 });
 
 // Collects speech until 3 s of silence. Resolves with "" if nothing is said.
-W.listen = () => new Promise((resolve) => {
+W.listen = (noAnswerAfter = GATE.noAnswerAfter) => new Promise((resolve) => {
   const from = W.state.transcript.length;
   const startedAt = W.now();
   const heard = () => W.state.transcript.slice(from).map((s) => s.text).join(" ");
@@ -44,7 +44,7 @@ W.listen = () => new Promise((resolve) => {
   const timer = setInterval(() => {
     const quiet = W.now() - Math.max(W.state.lastSpeechAt, startedAt);
     if (heard() && !W.state.interim && quiet >= GATE.answerSilence) finish();
-    else if (!heard() && !W.state.interim && quiet >= GATE.noAnswerAfter) finish();
+    else if (!heard() && !W.state.interim && quiet >= noAnswerAfter) finish();
     else if (W.state.ended && !W.state.replaying) finish();
   }, 250);
   interview.cancel = finish;
@@ -57,7 +57,7 @@ W.askAloud = async (question, bannerId = "banner") => {
   W.$("skipBtn").disabled = false;
   await W.speak(question);
   if (interview.skipped) return null;
-  const answer = await W.listen();
+  const answer = await W.listen(W.state.replaying ? 30 : GATE.noAnswerAfter);
   W.$("skipBtn").disabled = true;
   return interview.skipped ? null : answer;
 };

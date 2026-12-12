@@ -1,0 +1,46 @@
+# Why Labz
+
+A live AI interviewer that watches an expert do a physical task and asks "why" at natural moments. It produces a human-readable Skill Card and a structured dataset.
+
+## Setup
+
+Needs Python 3.9+ and Google Chrome.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+Put your key in `.env` as `ANTHROPIC_API_KEY=...`. Get one at https://platform.claude.com. Never commit `.env`.
+
+## Run
+
+```bash
+uvicorn main:app --reload
+```
+
+Open Chrome at http://localhost:8000 and allow the camera and microphone.
+
+Offline demo with canned questions (no API calls):
+
+```bash
+MOCK=1 uvicorn main:app --reload
+```
+
+`MODEL` in `.env` changes the model (default `claude-sonnet-5-5`).
+
+## How it works
+
+1. A frame is saved every 2 seconds and speech is transcribed by Chrome.
+2. Motion and loudness detect events such as a sudden pause or a sharp sound.
+3. Each event sends the last 4 frames and recent transcript to Claude (at most once every 4 seconds).
+4. A question is asked aloud only if it is important enough, safe to interrupt, at least 25 s after the last one, and you are quiet and still. Otherwise it waits for the replay interview.
+5. **End session** replays up to 5 moments, then writes `skill_card.md` and `dataset.json`.
+
+Thresholds are at the top of `static/detect.js` and `static/interview.js`.
+
+## Privacy
+
+Sessions are saved in `sessions/` on this machine and are not committed to git. In live mode, frames and transcript text are sent to Anthropic. Chrome's speech recognition sends audio to Google, so transcription needs an internet connection even in mock mode (you can type instead).

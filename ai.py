@@ -72,3 +72,17 @@ def review_answer(session, payload):
         f"Already in the knowledge map: {json.dumps(payload['knowledge_map'])}"
     )
     return call(prompts.ANSWER_REVIEW, content, schema=prompts.ANSWER_SCHEMA, timeout=30.0)
+
+
+def replay_plan(session, payload):
+    content = (
+        f"Task: {session['task']}\nLogged moments:\n{json.dumps(payload['moments'])}\n"
+        f"Knowledge map: {json.dumps(payload['knowledge_map'])}"
+    )
+    return call(prompts.REPLAY, content, schema=prompts.REPLAY_SCHEMA, effort="medium", max_tokens=8000, timeout=60.0)
+
+
+def skill_card(dataset, transcript):
+    spoken = "\n".join(f"[{s['t']}s] {s['text']}" for s in transcript)
+    content = f"<session_data>\n{json.dumps(dataset)}\n</session_data>\n<transcript>\n{spoken}\n</transcript>"
+    return call(prompts.SKILL_CARD, content, effort="medium", max_tokens=16000, timeout=180.0)

@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
 
 import ai  # noqa: E402  (imported after .env is loaded so MODEL applies)
+import export  # noqa: E402
 import mock  # noqa: E402
 
 SESSIONS = ROOT / "sessions"
@@ -83,6 +84,18 @@ class AnswerIn(BaseModel):
     knowledge_map: list[dict] = Field(default_factory=list, max_length=200)
 
 
+class ReplayIn(BaseModel):
+    session_id: str
+    moments: list[dict] = Field(default_factory=list, max_length=2000)
+    knowledge_map: list[dict] = Field(default_factory=list, max_length=500)
+
+
+class FinishIn(BaseModel):
+    moments: list[dict] = Field(default_factory=list, max_length=2000)
+    knowledge_map: list[dict] = Field(default_factory=list, max_length=500)
+    transcript: list[dict] = Field(default_factory=list, max_length=20000)
+
+
 def ask_claude(fn, *args):
     """Run a Claude call and turn any failure into a short message for the UI."""
     try:
@@ -119,6 +132,49 @@ def answer_check(body: AnswerIn):
     if MOCK:
         return mock.review_answer(payload)
     return ask_claude(ai.review_answer, read_json(path / "session.json"), payload)
+
+
+@app.post("/replay_plan")
+def replay_plan(body: ReplayIn):
+    path = session_dir(body.session_id)
+    payload = body.model_dump()
+    if MOCK:
+        return mock.replay_plan(payload)
+    plan = ask_claude(ai.replay_plan, read_json(path / "session.json"), payload)
+    return {"items": plan["items"][:5]}
+
+
+@app.post("/session/{session_id}/finish")
+def finish(session_id: str, body: FinishIn):
+    path = session_dir(session_id)
+    session = read_json(path / "session.json")
+    session["ended_at"] = now_iso()
+    write_json(path / "session.json", session)
+    # Save the raw data first so nothing is lost if the AI call fails.
+    data = export.dataset(session, body.moments, body.knowledge_map)
+    write_json(path / "dataset.json", data)
+    write_json(path / "transcript.json", body.transcript)
+
+    warning = None
+    if MOCK:
+        card = export.basic_skill_card(data, "Mock mode: assembled from your answers without AI.")
+    else:
+        try:
+            card = ask_claude(ai.skill_card, data, body.transcript)
+        except HTTPException as error:
+            warning = f"{error.detail}. Saved a basic Skill Card instead."
+            card = export.basic_skill_card(data, "AI summary unavailable: assembled directly from the answers.")
+    card = export.with_header(card)
+    (path / "skill_card.md").write_text(card, encoding="utf-8")
+    return {"skill_card": card, "warning": warning, "folder": f"sessions/{session_id}"}
+
+
+@app.get("/session/{session_id}/download/{name}")
+def download(session_id: str, name: str):
+    path = session_dir(session_id) / name
+    if name not in ("skill_card.md", "dataset.json") or not path.is_file():
+        raise HTTPException(404, "Not available yet")
+    return FileResponse(path, filename=name)
 
 
 @app.get("/")
