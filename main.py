@@ -1,9 +1,11 @@
 """Why Labz backend: serves the single-page app and stores sessions locally."""
 import base64
 import json
+import logging
 import os
 import re
 import secrets
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -16,9 +18,14 @@ from pydantic import BaseModel, Field
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
 
+import ai  # noqa: E402  (imported after .env is loaded so MODEL applies)
+import mock  # noqa: E402
+
 SESSIONS = ROOT / "sessions"
 MOCK = os.getenv("MOCK", "0") == "1"
-MODEL = os.getenv("MODEL") or "claude-sonnet-5-5"
+MODEL = ai.MODEL
+log = logging.getLogger("uvicorn.error")
+last_analyze = {}
 
 SESSION_ID = re.compile(r"^\d{8}-\d{6}-[0-9a-f]{6}$")
 FRAME_NAME = re.compile(r"^f_\d{6}\.\d{2}\.jpg$")
@@ -57,6 +64,45 @@ class SessionIn(BaseModel):
 class FrameIn(BaseModel):
     t: float = Field(ge=0, lt=100000)
     image: str = Field(max_length=2_000_000)
+
+
+class AnalyzeIn(BaseModel):
+    session_id: str
+    event_type: str = Field(max_length=60)
+    frames: list[str] = Field(default_factory=list, max_length=4)
+    transcript: str = Field(default="", max_length=20000)
+    stats: dict = Field(default_factory=dict)
+    asked: list[str] = Field(default_factory=list, max_length=200)
+    knowledge_map: list[dict] = Field(default_factory=list, max_length=200)
+
+
+def ask_claude(fn, *args):
+    """Run a Claude call and turn any failure into a short message for the UI."""
+    try:
+        return fn(*args)
+    except Exception as error:  # the session must keep recording whatever happens
+        log.warning("Claude call failed: %s", type(error).__name__)
+        status = getattr(error, "status_code", None)
+        detail = f"AI unavailable ({type(error).__name__}{f' {status}' if status else ''})"
+        raise HTTPException(502, detail) from None
+
+
+def frame_files(session: Path, names):
+    files = [session / "frames" / n.split("/")[-1] for n in names]
+    return [f for f in files if FRAME_NAME.match(f.name) and f.is_file()]
+
+
+@app.post("/analyze")
+def analyze(body: AnalyzeIn):
+    path = session_dir(body.session_id)
+    if time.monotonic() - last_analyze.get(body.session_id, -10) < 4:
+        raise HTTPException(429, "Analyze is limited to one call every 4 seconds")
+    last_analyze[body.session_id] = time.monotonic()
+    payload = body.model_dump()
+    if MOCK:
+        return mock.analyze(payload)
+    session = read_json(path / "session.json")
+    return ask_claude(ai.analyze, session, frame_files(path, body.frames), payload)
 
 
 @app.get("/")
