@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Why Labz</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <div class="brand">Why Labz</div>
+    <div id="status" class="status"></div>
+  </header>
+  <div id="warning" class="warning" hidden></div>
+
+  <main id="start" class="screen">
+    <h1>Why Labz</h1>
+    <p class="lead">A live interviewer that asks an expert why, while they work.</p>
+    <form id="startForm">
+      <label>Task name <input name="task" required maxlength="200" placeholder="Fixing a bike chain"></label>
+      <label>Expert role <input name="expert_role" required maxlength="200" placeholder="Bicycle mechanic"></label>
+      <label>Years of experience <input name="experience_years" type="number" required min="0" max="80" step="0.5"></label>
+      <label class="check">
+        <input name="consent" type="checkbox" required>
+        <span>I agree to be recorded. Files are saved on this machine. In live mode, camera frames and transcript text are sent to Anthropic for analysis, and Chrome speech recognition sends audio to Google.</span>
+      </label>
+      <button class="primary" type="submit">Start</button>
+    </form>
+  </main>
+
+  <main id="live" class="screen" hidden>
+    <div id="banner" class="banner">Watching. Work as you normally would and talk if you like.</div>
+    <div class="grid">
+      <section>
+        <video id="preview" autoplay muted playsinline></video>
+        <div class="meter" title="Audio level"><div id="level"></div></div>
+        <div id="chips" class="chips"></div>
+        <div class="controls">
+          <button id="pauseBtn">Pause capture</button>
+          <button id="skipBtn" disabled>Skip question</button>
+          <button id="endBtn" class="danger">End session</button>
+        </div>
+      </section>
+      <section class="side">
+        <h2>Transcript</h2>
+        <div id="transcript" class="transcript"></div>
+        <form id="typeForm"><input id="typed" autocomplete="off" placeholder="No speech recognition? Type here and press Enter"></form>
+        <h2>Captured moments</h2>
+        <div id="timeline" class="timeline"><p class="empty">No moments captured yet.</p></div>
+      </section>
+    </div>
+  </main>
+
+  <main id="replay" class="screen" hidden>
+    <h2>Replay interview</h2>
+    <p id="replayProgress" class="lead"></p>
+    <img id="replayImage" alt="Frame from the moment being discussed">
+    <div id="replayQuestion" class="banner"></div>
+    <div id="replayAnswer" class="transcript short"></div>
+    <form id="replayTypeForm"><input id="replayTyped" autocomplete="off" placeholder="Speak your answer, or type it and press Enter"></form>
+    <div class="controls">
+      <button id="replayNext" class="primary">Next</button>
+      <button id="replaySkip">Skip</button>
+    </div>
+  </main>
+
+  <main id="summary" class="screen" hidden>
+    <h2 id="summaryTitle">Session summary</h2>
+    <div id="counts" class="chips"></div>
+    <div id="downloads" class="controls"></div>
+    <div id="summaryTimeline" class="timeline tall"></div>
+    <h2>Skill card</h2>
+    <pre id="skillCard"></pre>
+    <div class="controls"><button id="newBtn">New session</button></div>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
