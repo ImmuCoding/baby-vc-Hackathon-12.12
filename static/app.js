@@ -83,12 +83,19 @@ function startRecognition() {
   rec.interimResults = true;
   rec.lang = "en-US";
   rec.onresult = (event) => {
-    // Ignore the app's own spoken question coming back through the microphone.
-    if (W.state.speaking || W.state.paused) return;
+    if (W.state.paused) return;
+    if (W.state.speaking) {
+      // Talking over the app stops it, like a normal conversation.
+      const said = [...event.results].slice(event.resultIndex).map((r) => r[0].transcript).join(" ");
+      if (!W.isInterruption(said)) return;
+      W.stopVoice();
+      W.state.speaking = false;
+      W.state.spokenText = "";
+    }
     let interim = "";
     for (let i = event.resultIndex; i < event.results.length; i++) {
       const text = event.results[i][0].transcript;
-      if (event.results[i].isFinal) W.addTranscript(text);
+      if (event.results[i].isFinal) { if (!W.isEcho(text)) W.addTranscript(text); }
       else interim += text;
     }
     W.state.interim = interim;
@@ -112,6 +119,12 @@ function stopRecognition() {
   W.state.interim = "";
   if (rec) rec.abort();
 }
+
+// The microphone also hears the app's own voice from the speakers.
+const words = (text) => (text || "").toLowerCase().match(/[a-z0-9']+/g) || [];
+const newWords = (text) => { const own = new Set(words(W.state.spokenText)); return words(text).filter((w) => !own.has(w)); };
+W.isInterruption = (text) => newWords(text).length >= 4 && newWords(text).length > words(text).length * 0.6;
+W.isEcho = (text) => W.now() - (W.state.spokeAt ?? -10) < 2 && words(text).length > 2 && newWords(text).length <= words(text).length * 0.2;
 
 // ---- frames ----
 const canvas = document.createElement("canvas");
@@ -240,5 +253,5 @@ W.$("startForm").elements.experience_years.addEventListener("input", (e) => { W.
 W.api("/api/config").then((config) => {
   W.config = config;
   W.$("status").textContent = `${config.mock ? "MOCK mode (no Claude calls)" : config.model} · ${config.voice === "elevenlabs" ? "ElevenLabs voice" : "browser voice"}`;
-  if (!config.mock && !config.has_key) W.warn("ANTHROPIC_API_KEY is not set. Add it to .env and restart, or run with MOCK=1.");
+  if (!config.mock && !config.has_key) W.warn("Claude key missing. Paste it after ANTHROPIC_API_KEY= in .env, save, then reload this page.");
 }).catch(() => W.warn("Cannot reach the server."));

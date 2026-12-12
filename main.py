@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import httpx
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -35,6 +35,15 @@ SESSION_ID = re.compile(r"^\d{8}-\d{6}-[0-9a-f]{6}$")
 FRAME_NAME = re.compile(r"^f_\d{6}\.\d{2}\.jpg$")
 
 app = FastAPI(title="Why Labz")
+
+
+def refresh_keys():
+    """Pick up keys saved to .env while the server is running."""
+    values = dotenv_values(ROOT / ".env")
+    for name in ("ANTHROPIC_API_KEY", "ELEVENLABS_API_KEY"):
+        if values.get(name) and values[name] != os.environ.get(name):
+            os.environ[name] = values[name]
+            ai.reset()
 
 
 def now_iso():
@@ -78,6 +87,7 @@ class AnalyzeIn(BaseModel):
     stats: dict = Field(default_factory=dict)
     asked: list[str] = Field(default_factory=list, max_length=200)
     knowledge_map: list[dict] = Field(default_factory=list, max_length=200)
+    history: list[dict] = Field(default_factory=list, max_length=20)
 
 
 class AnswerIn(BaseModel):
@@ -101,6 +111,9 @@ class FinishIn(BaseModel):
 
 def ask_claude(fn, *args):
     """Run a Claude call and turn any failure into a short message for the UI."""
+    refresh_keys()
+    if not (os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_AUTH_TOKEN")):
+        raise HTTPException(502, "Claude key missing: add ANTHROPIC_API_KEY to .env")
     try:
         return fn(*args)
     except Exception as error:  # the session must keep recording whatever happens
@@ -187,17 +200,19 @@ def index():
 
 @app.get("/api/config")
 def config():
+    refresh_keys()
     has_key = bool(os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_AUTH_TOKEN"))
     voice = "elevenlabs" if os.getenv("ELEVENLABS_API_KEY") else "browser"
     return {"mock": MOCK, "model": "mock" if MOCK else MODEL, "has_key": has_key, "voice": voice}
 
 
 class SpeechIn(BaseModel):
-    text: str = Field(min_length=1, max_length=300)
+    text: str = Field(min_length=1, max_length=400)
 
 
 @app.post("/tts")
 def tts(body: SpeechIn):
+    refresh_keys()
     key = os.getenv("ELEVENLABS_API_KEY")
     if not key:
         raise HTTPException(404, "ElevenLabs is not set up")

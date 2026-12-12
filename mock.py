@@ -2,6 +2,10 @@
 import re
 
 QUESTIONS = {
+    "expert_spoke": [
+        ("Why do you do it that way?", "why_this_way", 8),
+        ("How can you tell when that is right?", "decision_threshold", 8),
+    ],
     "sudden_pause": [
         ("You just stopped. What were you checking?", "sensory_cue", 9),
         ("How did you know that was enough?", "decision_threshold", 9),
@@ -28,6 +32,7 @@ FALLBACK = [
     ("What could hurt you here, and how do you avoid it?", "safety", 7),
 ]
 LABELS = {
+    "expert_spoke": "explains a step",
     "sudden_pause": "pauses to check",
     "sound_spike": "reacts to a sound",
     "silent_busy": "works quietly",
@@ -64,14 +69,15 @@ VAGUE = re.compile(r"feels? right|get used to|used to it|experience|just know|ha
 def review_answer(payload):
     answer = payload["answer"].strip()
     if VAGUE.search(answer) or len(answer.split()) < 4:
-        return {"vague": True, "followup_question": "What exactly would sound or feel different if it were wrong?", "knowledge": []}
+        return {"reply": "Okay.", "vague": True, "followup_question": "What exactly would sound or feel different if it were wrong?", "knowledge": []}
     cue = "hear" if re.search(r"sound|hear|click|noise", answer, re.I) else \
           "feel" if re.search(r"feel|tight|loose|resist|soft|hard", answer, re.I) else \
           "see" if re.search(r"see|look|colou?r", answer, re.I) else "rule"
-    return {"vague": False, "followup_question": "", "knowledge": [{"topic": payload["question"], "summary": answer, "cue_type": cue}]}
+    return {"reply": "Got it.", "vague": False, "followup_question": "", "knowledge": [{"topic": payload["question"], "summary": answer, "cue_type": cue}]}
 
 
 PAST = {
+    "expert_spoke": "explained a step",
     "sudden_pause": "paused", "sound_spike": "reacted to a sound", "silent_busy": "went quiet",
     "stop_mid_action": "hesitated", "repeat_or_correction": "redid a step",
 }

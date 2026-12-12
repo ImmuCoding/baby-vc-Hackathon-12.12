@@ -22,7 +22,12 @@ def client():
     return _client
 
 
-def call(system, content, schema=None, max_tokens=4000, effort="low", timeout=45.0):
+def reset():
+    global _client
+    _client = None
+
+
+def call(system, content, schema=None, max_tokens=4000, effort="low", timeout=45.0, fast=False):
     output_config = {}
     if "haiku-4-5" not in MODEL:
         output_config["effort"] = effort
@@ -31,14 +36,23 @@ def call(system, content, schema=None, max_tokens=4000, effort="low", timeout=45
     extra = {}
     if output_config:
         extra["output_config"] = output_config
-    if MODEL in FALLBACK_MODELS:
+    # Spoken conversation needs quick answers: Sonnet 5.5 can skip thinking.
+    quick = fast and MODEL == "claude-sonnet-5-5"
+    if quick:
+        extra["thinking"] = {"type": "between_tools"}
+    elif MODEL in FALLBACK_MODELS:
         extra["betas"] = ["server-side-fallback-2026-07-01"]
         extra["fallbacks"] = "default"
-    with client().with_options(timeout=timeout).beta.messages.stream(
-        model=MODEL, max_tokens=max_tokens, system=system,
-        messages=[{"role": "user", "content": content}], **extra,
-    ) as stream:
-        message = stream.get_final_message()
+    try:
+        with client().with_options(timeout=timeout).beta.messages.stream(
+            model=MODEL, max_tokens=max_tokens, system=system,
+            messages=[{"role": "user", "content": content}], **extra,
+        ) as stream:
+            message = stream.get_final_message()
+    except anthropic.BadRequestError:
+        if not quick:
+            raise
+        return call(system, content, schema, max_tokens, effort, timeout)
     if message.stop_reason in ("refusal", "max_tokens"):
         raise RuntimeError(f"Model stopped early: {message.stop_reason}")
     text = "".join(block.text for block in message.content if block.type == "text")
@@ -60,9 +74,10 @@ def analyze(session, frame_paths, payload):
         f"Transcript of the last 60 seconds:\n<transcript>\n{payload['transcript'] or '(silence)'}\n</transcript>\n"
         f"Questions already asked: {json.dumps(payload['asked'])}\n"
         f"Knowledge map (already explained): {json.dumps(payload['knowledge_map'])}\n"
+        f"Conversation so far: {json.dumps(payload.get('history', []))}\n"
         "importance is 1-10. Set should_ask=false if there is nothing worth interrupting for."
     )})
-    return call(prompts.INTERVIEWER, content, schema=prompts.ANALYSIS_SCHEMA, timeout=30.0)
+    return call(prompts.INTERVIEWER, content, schema=prompts.ANALYSIS_SCHEMA, timeout=30.0, fast=True)
 
 
 def review_answer(session, payload):
@@ -71,7 +86,7 @@ def review_answer(session, payload):
         f"<answer>\n{payload['answer']}\n</answer>\n"
         f"Already in the knowledge map: {json.dumps(payload['knowledge_map'])}"
     )
-    return call(prompts.ANSWER_REVIEW, content, schema=prompts.ANSWER_SCHEMA, timeout=30.0)
+    return call(prompts.ANSWER_REVIEW, content, schema=prompts.ANSWER_SCHEMA, timeout=30.0, fast=True)
 
 
 def replay_plan(session, payload):

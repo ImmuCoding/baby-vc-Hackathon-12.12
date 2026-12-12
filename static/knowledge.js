@@ -11,22 +11,26 @@ async function review(moment, question, answer) {
     return result;
   } catch (error) {
     W.warn(`${error.message}. Answer saved without review.`);
-    return { vague: false, followup_question: "" };
+    return { reply: "", followup_question: "" };
   }
 }
 
 // bannerId lets the replay screen reuse this.
 W.followUp = async (moment, bannerId = "banner") => {
   const first = await review(moment, moment.question, moment.answer_transcript);
-  if (!first.vague || !first.followup_question || moment.followup_question) return;
+  if (!first.followup_question || moment.followup_question) {
+    if (first.reply) await W.speak(first.reply);
+    return;
+  }
   moment.followup_question = first.followup_question;
   W.state.asked.push(first.followup_question);
   W.renderTimeline();
-  const answer = await W.askAloud(first.followup_question, bannerId);
+  const answer = await W.askAloud(`${first.reply} ${first.followup_question}`.trim(), bannerId);
   if (!answer) return;
   moment.followup_answer = answer;
   W.renderTimeline();
-  await review(moment, first.followup_question, answer);
+  const second = await review(moment, first.followup_question, answer);
+  if (second.reply) await W.speak(second.reply);
 };
 
 W.bus.afterAnswer = (moment) => W.followUp(moment);
