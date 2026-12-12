@@ -63,3 +63,12 @@ def analyze(session, frame_paths, payload):
         "importance is 1-10. Set should_ask=false if there is nothing worth interrupting for."
     )})
     return call(prompts.INTERVIEWER, content, schema=prompts.ANALYSIS_SCHEMA, timeout=30.0)
+
+
+def review_answer(session, payload):
+    content = (
+        f"Task: {session['task']}\nQuestion: {payload['question']}\n"
+        f"<answer>\n{payload['answer']}\n</answer>\n"
+        f"Already in the knowledge map: {json.dumps(payload['knowledge_map'])}"
+    )
+    return call(prompts.ANSWER_REVIEW, content, schema=prompts.ANSWER_SCHEMA, timeout=30.0)

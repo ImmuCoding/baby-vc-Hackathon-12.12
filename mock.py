@@ -1,4 +1,5 @@
 """Canned responses so the demo runs without the API (MOCK=1)."""
+import re
 
 QUESTIONS = {
     "sudden_pause": [
@@ -55,3 +56,16 @@ def analyze(payload):
         "should_ask": False, "question": "", "question_type": "why_this_way",
         "importance": 1, "safe_to_interrupt": True, "rationale": "Nothing new to ask (mock).",
     }
+
+
+VAGUE = re.compile(r"feels? right|get used to|used to it|experience|just know|hard to (say|explain)|you just", re.I)
+
+
+def review_answer(payload):
+    answer = payload["answer"].strip()
+    if VAGUE.search(answer) or len(answer.split()) < 4:
+        return {"vague": True, "followup_question": "What exactly would sound or feel different if it were wrong?", "knowledge": []}
+    cue = "hear" if re.search(r"sound|hear|click|noise", answer, re.I) else \
+          "feel" if re.search(r"feel|tight|loose|resist|soft|hard", answer, re.I) else \
+          "see" if re.search(r"see|look|colou?r", answer, re.I) else "rule"
+    return {"vague": False, "followup_question": "", "knowledge": [{"topic": payload["question"], "summary": answer, "cue_type": cue}]}

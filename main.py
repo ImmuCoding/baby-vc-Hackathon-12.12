@@ -76,6 +76,13 @@ class AnalyzeIn(BaseModel):
     knowledge_map: list[dict] = Field(default_factory=list, max_length=200)
 
 
+class AnswerIn(BaseModel):
+    session_id: str
+    question: str = Field(max_length=500)
+    answer: str = Field(max_length=10000)
+    knowledge_map: list[dict] = Field(default_factory=list, max_length=200)
+
+
 def ask_claude(fn, *args):
     """Run a Claude call and turn any failure into a short message for the UI."""
     try:
@@ -103,6 +110,15 @@ def analyze(body: AnalyzeIn):
         return mock.analyze(payload)
     session = read_json(path / "session.json")
     return ask_claude(ai.analyze, session, frame_files(path, body.frames), payload)
+
+
+@app.post("/answer_check")
+def answer_check(body: AnswerIn):
+    path = session_dir(body.session_id)
+    payload = body.model_dump()
+    if MOCK:
+        return mock.review_answer(payload)
+    return ask_claude(ai.review_answer, read_json(path / "session.json"), payload)
 
 
 @app.get("/")
