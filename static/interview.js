@@ -32,8 +32,7 @@ W.speak = (text) => new Promise((resolve) => {
 });
 
 // Collects speech until 3 s of silence. Resolves with "" if nothing is said.
-W.listen = (noAnswerAfter = GATE.noAnswerAfter) => new Promise((resolve) => {
-  const from = W.state.transcript.length;
+W.listen = (noAnswerAfter = GATE.noAnswerAfter, from = W.state.transcript.length) => new Promise((resolve) => {
   const startedAt = W.now();
   const heard = () => W.state.transcript.slice(from).map((s) => s.text).join(" ");
   const finish = () => {
@@ -55,9 +54,11 @@ W.askAloud = async (question, bannerId = "banner") => {
   interview.skipped = false;
   W.setBanner(question, true, bannerId);
   W.$("skipBtn").disabled = false;
+  // Count anything typed while the question is still being spoken.
+  const from = W.state.transcript.length;
   await W.speak(question);
   if (interview.skipped) return null;
-  const answer = await W.listen(W.state.replaying ? 30 : GATE.noAnswerAfter);
+  const answer = await W.listen(W.state.replaying ? 30 : GATE.noAnswerAfter, from);
   W.$("skipBtn").disabled = true;
   return interview.skipped ? null : answer;
 };
@@ -85,9 +86,8 @@ W.askMoment = async (moment) => {
   interview.lastQuestion = W.now();
   W.renderTimeline();
   const answer = await W.askAloud(moment.question);
-  // No answer (or skipped): leave it for the replay interview.
+  // Unanswered or skipped questions stay open for the replay interview.
   if (answer) moment.answer_transcript = answer;
-  else if (answer === "") moment.asked_live = false;
   W.renderTimeline();
   if (answer) await W.bus.afterAnswer(moment);
   interview.lastQuestion = W.now();

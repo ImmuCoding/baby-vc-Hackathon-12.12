@@ -71,6 +71,12 @@ def review_answer(payload):
     return {"vague": False, "followup_question": "", "knowledge": [{"topic": payload["question"], "summary": answer, "cue_type": cue}]}
 
 
+PAST = {
+    "sudden_pause": "paused", "sound_spike": "reacted to a sound", "silent_busy": "went quiet",
+    "stop_mid_action": "hesitated", "repeat_or_correction": "redid a step",
+}
+
+
 def clock(seconds):
     return f"{int(seconds // 60):02d}:{int(seconds % 60):02d}"
 
@@ -82,7 +88,7 @@ def replay_plan(payload):
     for m in sorted(open_moments[:5], key=lambda m: m["t_seconds"]):
         items.append({
             "moment_id": m["id"],
-            "question": f"At {clock(m['t_seconds'])} you {m.get('action_label') or 'changed pace'}. What did you notice?",
+            "question": f"At {clock(m['t_seconds'])} you {PAST.get(m['event_type'], 'changed pace')}. What did you notice?",
             "question_type": m.get("question_type") or "sensory_cue",
             "importance": m.get("importance") or 7,
         })
