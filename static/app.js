@@ -229,6 +229,6 @@ W.$("newBtn").addEventListener("click", () => location.reload());
 
 W.api("/api/config").then((config) => {
   W.config = config;
-  W.$("status").textContent = config.mock ? "MOCK mode (no API calls)" : config.model;
+  W.$("status").textContent = `${config.mock ? "MOCK mode (no Claude calls)" : config.model} · ${config.voice === "elevenlabs" ? "ElevenLabs voice" : "browser voice"}`;
   if (!config.mock && !config.has_key) W.warn("ANTHROPIC_API_KEY is not set. Add it to .env and restart, or run with MOCK=1.");
 }).catch(() => W.warn("Cannot reach the server."));

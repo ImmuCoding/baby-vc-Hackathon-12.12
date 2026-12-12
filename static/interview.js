@@ -1,9 +1,10 @@
 // Events -> /analyze -> question gate -> spoken question -> captured answer.
 "use strict";
 
-const GATE = { minImportance: 7, minGap: 25, quietSeconds: 2, answerSilence: 3, noAnswerAfter: 12 };
+// Every question is spoken. These only decide the moment it is asked.
+const GATE = { minGap: 4, quietSeconds: 2, maxStillWait: 8, unsafeWait: 5, answerSilence: 3, noAnswerAfter: 12 };
 
-const interview = { analyzing: false, lastAnalyze: -Infinity, lastQuestion: -Infinity, cancel: null, gate: "waiting" };
+const interview = { pending: null, analyzing: false, lastAnalyze: -Infinity, lastQuestion: -Infinity, cancel: null, gate: "waiting" };
 W.interview = interview;
 
 const IDLE_BANNER = "Watching. Work as you normally would and talk if you like.";
@@ -13,23 +14,81 @@ W.setBanner = (text, asking, id = "banner") => {
   W.$(id).classList.toggle("asking", Boolean(asking));
 };
 
-W.speak = (text) => new Promise((resolve) => {
-  if (!window.speechSynthesis) return resolve();
+const voice = { turn: 0, audio: null, stop: null };
+
+// The most natural voice installed, used when ElevenLabs is not set up or fails.
+function bestBrowserVoice() {
+  const english = speechSynthesis.getVoices().filter((v) => v.lang.startsWith("en"));
+  for (const wanted of [/premium/i, /enhanced|natural/i, /google us english/i, /google uk english female/i, /^samantha/i]) {
+    const match = english.find((v) => wanted.test(v.name));
+    if (match) return match;
+  }
+  return null;
+}
+if (window.speechSynthesis) speechSynthesis.getVoices(); // Chrome loads the list lazily
+
+function playBrowser(text) {
+  return new Promise((done) => {
+    if (!window.speechSynthesis) return done();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.voice = bestBrowserVoice();
+    utterance.onend = done;
+    utterance.onerror = done;
+    voice.stop = done;
+    setTimeout(done, 2000 + text.length * 90); // some browsers never fire onend
+    speechSynthesis.cancel();
+    speechSynthesis.speak(utterance);
+  });
+}
+
+async function fetchVoice(text) {
+  const res = await fetch("/tts", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }), signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || `Voice request failed (${res.status})`);
+  return URL.createObjectURL(await res.blob());
+}
+
+function playUrl(url) {
+  return new Promise((done, fail) => {
+    const audio = new Audio(url);
+    voice.audio = audio;
+    voice.stop = done;
+    audio.onended = done;
+    audio.onerror = () => fail(new Error("Could not play the voice"));
+    audio.play().catch(fail);
+  }).finally(() => URL.revokeObjectURL(url));
+}
+
+W.stopVoice = () => {
+  voice.turn++;
+  if (voice.audio) voice.audio.pause();
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  if (voice.stop) voice.stop();
+};
+
+W.speak = async (text) => {
   W.state.speaking = true;
-  let finished = false;
-  const done = () => {
-    if (finished) return;
-    finished = true;
+  const turn = ++voice.turn;
+  try {
+    if (W.config && W.config.voice === "elevenlabs") {
+      try {
+        const url = await fetchVoice(text);
+        if (turn === voice.turn) await playUrl(url);
+      } catch (error) {
+        W.warn(`${error.message}. Using the browser voice.`);
+        if (turn === voice.turn) await playBrowser(text);
+      }
+    } else {
+      await playBrowser(text);
+    }
+  } finally {
     // A short tail so the microphone does not pick up the end of the question.
-    setTimeout(() => { W.state.speaking = false; resolve(); }, 400);
-  };
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.onend = done;
-  utterance.onerror = done;
-  setTimeout(done, 2000 + text.length * 90); // some browsers never fire onend
-  speechSynthesis.cancel();
-  speechSynthesis.speak(utterance);
-});
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    W.state.speaking = false;
+  }
+};
 
 // Collects speech until 3 s of silence. Resolves with "" if nothing is said.
 W.listen = (noAnswerAfter = GATE.noAnswerAfter, from = W.state.transcript.length) => new Promise((resolve) => {
@@ -65,18 +124,29 @@ W.askAloud = async (question, bannerId = "banner") => {
 
 W.skipQuestion = () => {
   interview.skipped = true;
-  speechSynthesis.cancel();
+  W.stopVoice();
   if (interview.cancel) interview.cancel();
   W.$("skipBtn").disabled = true;
 };
 
-function gateReason(result) {
-  if (result.importance < GATE.minImportance) return `importance ${result.importance}`;
-  if (!result.safe_to_interrupt) return "not safe to interrupt";
-  if (W.now() - interview.lastQuestion < GATE.minGap) return "asked too recently";
+// Why a waiting question cannot be asked yet ("" means ask now).
+function holdReason(pending) {
+  const waited = W.now() - pending.since;
   if (W.state.interim || W.now() - W.state.lastSpeechAt < GATE.quietSeconds) return "expert is talking";
-  if (!W.isStill()) return "expert is moving";
-  return "";
+  if (W.now() - interview.lastQuestion < GATE.minGap) return "just asked one";
+  // Never interrupt something delicate or dangerous: wait until the hands are still.
+  if (!pending.safe) return W.isStill() && waited > GATE.unsafeWait ? "" : "not safe to interrupt";
+  return W.isStill() || waited > GATE.maxStillWait ? "" : "expert is moving";
+}
+
+async function askPending() {
+  const pending = interview.pending;
+  if (!pending || W.state.mode !== "idle" || W.state.speaking || W.state.paused || W.state.ended) return;
+  const reason = holdReason(pending);
+  W.chip("gate", reason ? `waiting: ${reason}` : "asking", !reason);
+  if (reason) return;
+  interview.pending = null;
+  await W.askMoment(pending.moment);
 }
 
 W.askMoment = async (moment) => {
@@ -99,7 +169,8 @@ W.askMoment = async (moment) => {
 W.bus.afterAnswer = async () => {};
 
 async function onEvent(event) {
-  if (W.state.mode !== "idle" || interview.analyzing || W.state.speaking) return;
+  // One question at a time: nothing new is analysed while one is waiting to be spoken.
+  if (W.state.mode !== "idle" || interview.pending || interview.analyzing || W.state.speaking) return;
   if (W.now() - interview.lastAnalyze < 4) return;
   interview.analyzing = true;
   interview.lastAnalyze = W.now();
@@ -138,11 +209,9 @@ async function onEvent(event) {
       moment.importance = result.importance;
     }
     W.renderTimeline();
-    if (moment.question && !W.state.ended && !W.state.paused) {
-      const reason = gateReason(result);
-      interview.gate = reason ? `queued: ${reason}` : "asked";
-      W.chip("gate", `gate: ${interview.gate}`, !reason);
-      if (!reason) await W.askMoment(moment);
+    if (moment.question && !W.state.ended) {
+      interview.pending = { moment, safe: result.safe_to_interrupt, since: W.now() };
+      askPending();
     }
   } catch (error) {
     W.warn(`${error.message}. Still recording.`);
@@ -157,7 +226,8 @@ W.replayQueue = () => W.state.moments.filter((m) => m.question && !m.answer_tran
 
 W.bus.on("event", onEvent);
 W.bus.on("start", () => {
-  Object.assign(interview, { analyzing: false, lastAnalyze: -Infinity, lastQuestion: -Infinity, gate: "waiting" });
+  Object.assign(interview, { pending: null, analyzing: false, lastAnalyze: -Infinity, lastQuestion: -Infinity });
+  W.state.timers.push(setInterval(askPending, 500));
   W.setBanner(IDLE_BANNER, false);
 });
 W.bus.on("pause", (paused) => { if (paused) W.skipQuestion(); });

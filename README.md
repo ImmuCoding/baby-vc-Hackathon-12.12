@@ -29,6 +29,8 @@ Offline demo with canned questions (no API calls):
 MOCK=1 uvicorn main:app --reload
 ```
 
+Add `ELEVENLABS_API_KEY` to `.env` for a natural voice (uses ElevenLabs credits); otherwise the browser voice is used.
+
 `MODEL` in `.env` changes the model (default `claude-sonnet-5-5`).
 
 ## How it works
@@ -36,7 +38,7 @@ MOCK=1 uvicorn main:app --reload
 1. A frame is saved every 2 seconds and speech is transcribed by Chrome.
 2. Motion and loudness detect events such as a sudden pause or a sharp sound.
 3. Each event sends the last 4 frames and recent transcript to Claude (at most once every 4 seconds).
-4. A question is asked aloud only if it is important enough, safe to interrupt, at least 25 s after the last one, and you are quiet and still. Otherwise it waits for the replay interview.
+4. Every question is spoken aloud. It waits until you stop talking and ideally until your hands are still; if it is not safe to interrupt, it waits for stillness. Anything left unanswered goes to the replay interview.
 5. **End session** replays up to 5 moments, then writes `skill_card.md` and `dataset.json`.
 
 Thresholds are at the top of `static/detect.js` and `static/interview.js`.

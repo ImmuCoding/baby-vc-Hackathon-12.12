@@ -106,7 +106,7 @@ W.bus.on("speech", (segment) => {
 });
 
 W.$("replayNext").addEventListener("click", () => {
-  if (W.state.speaking) speechSynthesis.cancel();
+  if (W.state.speaking) W.stopVoice();
   if (W.interview.cancel) W.interview.cancel();
 });
 W.$("replaySkip").addEventListener("click", () => W.skipQuestion());

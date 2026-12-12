@@ -9,9 +9,10 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -25,6 +26,8 @@ import mock  # noqa: E402
 SESSIONS = ROOT / "sessions"
 MOCK = os.getenv("MOCK", "0") == "1"
 MODEL = ai.MODEL
+VOICE_ID = os.getenv("ELEVENLABS_VOICE_ID") or "EXAVITQu4vr4xnSDxMaL"  # "Sarah", a built-in voice
+VOICE_MODEL = os.getenv("ELEVENLABS_MODEL") or "eleven_flash_v2_5"  # low delay
 log = logging.getLogger("uvicorn.error")
 last_analyze = {}
 
@@ -185,7 +188,35 @@ def index():
 @app.get("/api/config")
 def config():
     has_key = bool(os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_AUTH_TOKEN"))
-    return {"mock": MOCK, "model": "mock" if MOCK else MODEL, "has_key": has_key}
+    voice = "elevenlabs" if os.getenv("ELEVENLABS_API_KEY") else "browser"
+    return {"mock": MOCK, "model": "mock" if MOCK else MODEL, "has_key": has_key, "voice": voice}
+
+
+class SpeechIn(BaseModel):
+    text: str = Field(min_length=1, max_length=300)
+
+
+@app.post("/tts")
+def tts(body: SpeechIn):
+    key = os.getenv("ELEVENLABS_API_KEY")
+    if not key:
+        raise HTTPException(404, "ElevenLabs is not set up")
+    try:
+        res = httpx.post(
+            f"https://api.elevenlabs.io/v1/text-to-speech/{VOICE_ID}",
+            params={"output_format": "mp3_44100_128"},
+            headers={"xi-api-key": key},
+            json={"text": body.text, "model_id": VOICE_MODEL},
+            timeout=7.0,
+        )
+        res.raise_for_status()
+    except httpx.HTTPStatusError as error:
+        log.warning("ElevenLabs returned %s", error.response.status_code)
+        raise HTTPException(502, f"ElevenLabs voice failed ({error.response.status_code})") from None
+    except httpx.HTTPError as error:
+        log.warning("ElevenLabs unreachable: %s", type(error).__name__)
+        raise HTTPException(502, "ElevenLabs voice unreachable") from None
+    return Response(res.content, media_type="audio/mpeg")
 
 
 @app.post("/session")
