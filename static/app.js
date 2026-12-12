@@ -47,7 +47,12 @@ W.api = async (url, body) => {
   return data;
 };
 
-W.show = (screen) => ["start", "live", "replay", "summary"].forEach((id) => { W.$(id).hidden = id !== screen; });
+W.show = (screen) => {
+  const screens = ["start", "live", "replay", "summary"];
+  screens.forEach((id) => { W.$(id).hidden = id !== screen; });
+  document.body.dataset.screen = screen; // highlights the stage in the side rail
+  W.$("page").textContent = String(screens.indexOf(screen) + 1).padStart(3, "0");
+};
 
 // ---- transcript ----
 W.addTranscript = (text) => {
@@ -226,6 +231,11 @@ W.$("typeForm").addEventListener("submit", (e) => { e.preventDefault(); W.addTra
 W.$("pauseBtn").addEventListener("click", () => W.setPaused(!W.state.paused));
 W.$("endBtn").addEventListener("click", () => W.endSession());
 W.$("newBtn").addEventListener("click", () => location.reload());
+
+W.$("weekday").textContent = new Date().toLocaleDateString("en-GB", { weekday: "short" });
+W.$("today").textContent = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+W.$("page").textContent = "001";
+W.$("startForm").elements.experience_years.addEventListener("input", (e) => { W.$("years").textContent = e.target.value || "0"; });
 
 W.api("/api/config").then((config) => {
   W.config = config;

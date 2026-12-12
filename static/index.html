@@ -4,50 +4,65 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Why Labz</title>
+  <link rel="icon" href="/static/mark.png">
   <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
+<body data-screen="start">
   <header>
-    <div class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 28 9v14l-12 7-12-7V9Z"/><path d="M4 9l12 7 12-7M16 16v14"/></svg><span>Why Labz</span></div>
+    <div class="brand"><img src="/static/logo.png" alt="Why Labz"></div>
+    <div class="date"><span id="weekday"></span><i></i><span id="today"></span></div>
     <div id="status" class="status"></div>
   </header>
   <div id="warning" class="warning" hidden></div>
 
+  <div class="shell">
+  <nav class="rail" aria-label="Session stage">
+    <p class="label">Stages</p>
+    <ol>
+      <li data-step="start"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 7v10l-9 5-9-5V7Z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg><span>Setup</span></li>
+      <li data-step="live"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 7v10l-9 5-9-5V7Z"/><path d="M3 7l9 5 9-5M12 12v10"/><circle cx="12" cy="12" r="2.5"/></svg><span>Live</span></li>
+      <li data-step="replay"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span>Replay</span></li>
+      <li data-step="summary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5Z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Summary</span></li>
+    </ol>
+  </nav>
+  <div class="content">
   <main id="start" class="screen">
     <div class="hero">
-      <div class="visual"><svg class="art" viewBox="0 0 420 420" aria-hidden="true"><circle class="ring" cx="210" cy="210" r="196"/><path class="ring" d="M0 210h420M210 0v420"/><g transform="translate(0 150)"><path class="face" d="M210 40 370 120 210 200 50 120Z"/><path class="side" d="M50 120v22l160 80v-22ZM370 120v22l-160 80v-22Z"/></g><g transform="translate(0 92)"><path class="face" d="M210 40 370 120 210 200 50 120Z"/><path class="side" d="M50 120v22l160 80v-22ZM370 120v22l-160 80v-22Z"/></g><g transform="translate(0 34)"><path class="face" d="M210 40 370 120 210 200 50 120Z"/><path class="side" d="M50 120v22l160 80v-22ZM370 120v22l-160 80v-22Z"/><ellipse class="lens" cx="210" cy="120" rx="58" ry="29"/><ellipse class="lens" cx="210" cy="120" rx="36" ry="18"/><ellipse class="dot" cx="210" cy="120" rx="12" ry="6"/><path class="wire" d="M122 120c24-22 40-30 60-30M238 150c24 0 44-10 62-30"/></g><circle class="node" cx="210" cy="14" r="3"/><circle class="node" cx="210" cy="406" r="3"/></svg></div>
       <div class="intro">
-        <h1>Capture what experts <br>know but never say</h1>
+        <h1>Capture what experts know but never say</h1>
         <p class="lead">A live interviewer that watches the work and asks why, at the right moment.</p>
-        <form id="startForm" class="card">
-          <label>Task name <input name="task" required maxlength="200" placeholder="Fixing a bike chain"></label>
-          <div class="row">
-            <label>Expert role <input name="expert_role" required maxlength="200" placeholder="Bicycle mechanic"></label>
-            <label>Years of experience <input name="experience_years" type="number" required min="0" max="80" step="0.5" placeholder="12"></label>
-          </div>
-          <label class="check">
-            <input name="consent" type="checkbox" required>
-            <span>I agree to be recorded. Files are saved on this machine. In live mode, camera frames and transcript text are sent to Anthropic for analysis, Chrome speech recognition sends audio to Google, and with the ElevenLabs voice the question text is sent to ElevenLabs.</span>
-          </label>
-          <button class="primary" type="submit">Start session <span aria-hidden="true">&#8250;</span></button>
-        </form>
       </div>
-    </div>
-    <svg class="flow" viewBox="0 0 1200 80" preserveAspectRatio="none" aria-hidden="true">
-      <path class="base" d="M0 79h1200"/><path class="lit" d="M0 1h430c60 0 40 78 110 78h240"/>
-    </svg>
-    <div class="bento">
-      <div class="card feature"><div class="cardhead"><span class="num">01</span><h2>Watches</h2></div><svg class="icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5 41 15v18L24 43 7 33V15Z"/><path d="M7 15l17 10 17-10M24 25v18"/><circle cx="24" cy="25" r="3"/></svg><p>Frames, motion and sound show when something just happened.</p></div>
-      <div class="card feature"><div class="cardhead"><span class="num">02</span><h2>Asks</h2></div><svg class="icon" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19"/><ellipse cx="24" cy="24" rx="9" ry="19"/><path d="M5 24h38M8 14h32M8 34h32"/></svg><p>One short question, spoken aloud at a natural pause.</p></div>
-      <div class="card feature"><div class="cardhead"><span class="num">03</span><h2>Keeps</h2></div><svg class="icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M10 10h28v28H10Z"/><path d="M15 15h18v18H15Z"/><path d="M20 20h8v8h-8Z"/><path d="M10 10l10 10M38 10 28 20M38 38 28 28M10 38l10-10"/></svg><p>A Skill Card for people and a dataset for machines.</p></div>
+      <div class="stage">
+        <svg class="cube" viewBox="0 0 360 380" aria-hidden="true">
+          <defs><radialGradient id="shade"><stop offset="0" stop-color="#22252c" stop-opacity=".55"/><stop offset="1" stop-color="#22252c" stop-opacity="0"/></radialGradient></defs>
+          <ellipse cx="180" cy="292" rx="108" ry="46" fill="url(#shade)"/>
+          <path class="ring" d="M2 268a178 72 0 0 0 356 0"/>
+          <path class="ringmark" d="M144 339q36 4 72 0"/>
+          <path class="thin" d="M180 20v148M180 168 60 242M180 168l120 74"/>
+          <path class="edge" d="M180 20 300 94v148L180 316 60 242V94ZM60 94l120 74 120-74M180 168v148"/>
+        </svg>
+        <p class="label">Experience</p>
+        <p class="readout"><span id="years">0</span> yrs</p>
+      </div>
+      <form id="startForm">
+        <p class="label">Session</p>
+        <label>Task name <input name="task" required maxlength="200" placeholder="Fixing a bike chain"></label>
+        <label>Expert role <input name="expert_role" required maxlength="200" placeholder="Bicycle mechanic"></label>
+        <label>Years of experience <input name="experience_years" type="number" required min="0" max="80" step="0.5" placeholder="12"></label>
+        <label class="check">
+          <input name="consent" type="checkbox" required>
+          <span>I agree to be recorded. Files are saved on this machine. In live mode, camera frames and transcript text are sent to Anthropic for analysis, Chrome speech recognition sends audio to Google, and with the ElevenLabs voice the question text is sent to ElevenLabs.</span>
+        </label>
+        <button class="primary" type="submit">Start session <span aria-hidden="true">&#8594;</span></button>
+      </form>
     </div>
   </main>
 
   <main id="live" class="screen" hidden>
-    <div class="card question"><span class="num">Q</span><div id="banner" class="banner">Watching. Work as you normally would and talk if you like.</div></div>
+    <div class="card question"><span class="num">Question</span><div id="banner" class="banner">Watching. Work as you normally would and talk if you like.</div></div>
     <div class="grid">
       <section class="card">
-        <div class="cardhead"><span class="num">01</span><h2>Camera</h2></div>
+        <h2 class="label">Camera</h2>
         <video id="preview" autoplay muted playsinline></video>
         <div class="meter" title="Audio level"><div id="level"></div></div>
         <div id="chips" class="chips"></div>
@@ -59,12 +74,12 @@
       </section>
       <div class="stack">
         <section class="card">
-          <div class="cardhead"><span class="num">02</span><h2>Transcript</h2></div>
+          <h2 class="label">Transcript</h2>
           <div id="transcript" class="transcript"></div>
           <form id="typeForm"><input id="typed" autocomplete="off" placeholder="No speech recognition? Type here and press Enter"></form>
         </section>
         <section class="card">
-          <div class="cardhead"><span class="num">03</span><h2>Captured moments</h2></div>
+          <h2 class="label">Captured moments</h2>
           <div id="timeline" class="timeline"><p class="empty">No moments captured yet.</p></div>
         </section>
       </div>
@@ -91,11 +106,15 @@
     <div id="counts" class="chips"></div>
     <div id="downloads" class="controls"></div>
     <div class="grid even">
-      <section class="card"><div class="cardhead"><span class="num">01</span><h2>Timeline</h2></div><div id="summaryTimeline" class="timeline tall"></div></section>
-      <section class="card"><div class="cardhead"><span class="num">02</span><h2>Skill card</h2></div><pre id="skillCard"></pre></section>
+      <section class="card"><h2 class="label">Timeline</h2><div id="summaryTimeline" class="timeline tall"></div></section>
+      <section class="card"><h2 class="label">Skill card</h2><pre id="skillCard"></pre></section>
     </div>
     <div class="controls"><button id="newBtn">New session</button></div>
   </main>
+
+  </div>
+  </div>
+  <footer><img src="/static/mark.png" alt=""><span id="page"></span></footer>
 
   <script src="/static/app.js"></script>
   <script src="/static/detect.js"></script>
