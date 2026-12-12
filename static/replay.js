@@ -92,6 +92,7 @@ async function exportAndSummarize() {
 W.endSession = async () => {
   if (W.state.replaying) return;
   W.state.replaying = true;
+  W.cancelTurn();
   W.skipQuestion();
   W.stopCapture();
   if (W.state.paused) W.setPaused(false); // the microphone is needed for replay answers

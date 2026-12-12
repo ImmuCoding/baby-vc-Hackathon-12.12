@@ -83,6 +83,10 @@ PAST = {
 }
 
 
+def chat(payload):
+    return f"I heard you say: {payload['message'][:80]}. How can you tell when that is right?"
+
+
 def clock(seconds):
     return f"{int(seconds // 60):02d}:{int(seconds % 60):02d}"
 

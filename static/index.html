@@ -59,7 +59,7 @@
   </main>
 
   <main id="live" class="screen" hidden>
-    <div class="card question"><span class="num">Question</span><div id="banner" class="banner">Watching. Work as you normally would and talk if you like.</div></div>
+    <div class="card question"><span id="voiceState" class="num">Listening</span><div><div id="banner" class="banner">Watching. Work as you normally would and talk if you like.</div><p id="why" class="why"></p></div></div>
     <div class="grid">
       <section class="card">
         <h2 class="label">Camera</h2>
@@ -74,9 +74,9 @@
       </section>
       <div class="stack">
         <section class="card">
-          <h2 class="label">Transcript</h2>
+          <h2 class="label">Conversation</h2>
           <div id="transcript" class="transcript"></div>
-          <form id="typeForm"><input id="typed" autocomplete="off" placeholder="No speech recognition? Type here and press Enter"></form>
+          <form id="typeForm"><input id="typed" autocomplete="off" placeholder="Talk, or type here and press Enter"></form>
         </section>
         <section class="card">
           <h2 class="label">Captured moments</h2>
@@ -121,5 +121,6 @@
   <script src="/static/interview.js"></script>
   <script src="/static/knowledge.js"></script>
   <script src="/static/replay.js"></script>
+  <script src="/static/talk.js"></script>
 </body>
 </html>

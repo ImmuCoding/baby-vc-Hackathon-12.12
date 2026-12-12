@@ -2,7 +2,7 @@
 "use strict";
 
 // Every question is spoken. These only decide the moment it is asked.
-const GATE = { minGap: 3, quietSeconds: 1.2, maxStillWait: 8, unsafeWait: 5, answerSilence: 1.8, noAnswerAfter: 12, replyAfter: 1.4 };
+const GATE = { minGap: 3, quietSeconds: 1.2, maxStillWait: 8, unsafeWait: 5, answerSilence: 1.8, noAnswerAfter: 12, quietAfterTalk: 10 };
 const GREETING = "Hi, I'm ready. Work as usual and talk me through what you're doing.";
 
 const interview = { pending: null, analyzing: false, lastAnalyze: -Infinity, lastQuestion: -Infinity, cancel: null, gate: "waiting" };
@@ -62,7 +62,10 @@ function playUrl(url) {
   }).finally(() => URL.revokeObjectURL(url));
 }
 
+W.voice = { fetch: (text) => fetchVoice(text), playUrl: (url) => playUrl(url), playBrowser: (text) => playBrowser(text) };
+
 W.stopVoice = () => {
+  W.bus.emit("voicestop");
   voice.turn++;
   if (voice.audio) voice.audio.pause();
   if (window.speechSynthesis) speechSynthesis.cancel();
@@ -127,6 +130,7 @@ W.askAloud = async (question, bannerId = "banner") => {
 
 W.skipQuestion = () => {
   interview.skipped = true;
+  W.openQuestion = null;
   W.stopVoice();
   if (interview.cancel) interview.cancel();
   W.$("skipBtn").disabled = true;
@@ -135,6 +139,7 @@ W.skipQuestion = () => {
 // Why a waiting question cannot be asked yet ("" means ask now).
 function holdReason(pending) {
   const waited = W.now() - pending.since;
+  if (W.talkBusy()) return "we are talking";
   if (W.state.interim || W.now() - W.state.lastSpeechAt < GATE.quietSeconds) return "expert is talking";
   if (W.now() - interview.lastQuestion < GATE.minGap) return "just asked one";
   // Never interrupt something delicate or dangerous: wait until the hands are still.
@@ -142,23 +147,14 @@ function holdReason(pending) {
   return W.isStill() || waited > GATE.maxStillWait ? "" : "expert is moving";
 }
 
-// The expert said something and stopped: react to it, like a conversation.
-function respondToSpeech() {
-  if (!interview.heard || interview.pending || interview.analyzing) return;
-  if (W.state.mode !== "idle" || W.state.speaking || W.state.paused || W.state.ended || W.state.interim) return;
-  if (W.now() - W.state.lastSpeechAt < GATE.replyAfter || W.now() - interview.lastAnalyze < 4) return;
-  interview.heard = false;
-  onEvent({ type: "expert_spoke", t: W.now() });
-}
-
 async function greet() {
   const session = W.state.session;
   W.state.mode = "asking";
   W.setBanner(GREETING, true);
+  W.logLine("why_labz", GREETING);
   await W.speak(GREETING);
   if (W.state.session !== session) return;
   W.state.mode = "idle";
-  W.setBanner(IDLE_BANNER, false);
 }
 
 async function askPending() {
@@ -171,21 +167,20 @@ async function askPending() {
   await W.askMoment(pending.moment);
 }
 
+// Speaks a question and leaves it open; whatever the expert says next answers it.
 W.askMoment = async (moment) => {
   W.state.mode = "asking";
   W.state.asked.push(moment.question);
   moment.asked_live = true;
   interview.lastQuestion = W.now();
   W.renderTimeline();
-  const answer = await W.askAloud(moment.question);
-  // Unanswered or skipped questions stay open for the replay interview.
-  if (answer) moment.answer_transcript = answer;
-  W.renderTimeline();
-  if (answer) await W.bus.afterAnswer(moment);
-  interview.heard = false; // the answer itself has been dealt with
-  interview.lastQuestion = W.now();
+  W.setBanner(moment.question, true);
+  W.$("why").textContent = moment.rationale ? `Why I'm asking: ${moment.rationale}` : "";
+  W.openQuestion = { moment, field: "answer_transcript" };
+  W.logLine("why_labz", moment.question);
+  W.$("skipBtn").disabled = false;
+  await W.speak(moment.question);
   W.state.mode = "idle";
-  W.setBanner(IDLE_BANNER, false);
 };
 
 // Replaced by the follow-up step.
@@ -194,6 +189,8 @@ W.bus.afterAnswer = async () => {};
 async function onEvent(event) {
   // One question at a time: nothing new is analysed while one is waiting to be spoken.
   if (W.state.mode !== "idle" || interview.pending || interview.analyzing || W.state.speaking) return;
+  // While we are chatting the conversation leads; events only start new topics in quiet stretches.
+  if (W.talkBusy() || W.now() - W.state.lastSpeechAt < GATE.quietAfterTalk) return;
   if (W.now() - interview.lastAnalyze < 4) return;
   interview.analyzing = true;
   interview.lastAnalyze = W.now();
@@ -232,6 +229,7 @@ async function onEvent(event) {
       moment.question = result.question;
       moment.question_type = result.question_type;
       moment.importance = result.importance;
+      moment.rationale = result.rationale;
     }
     W.renderTimeline();
     if (moment.question && !W.state.ended) {
@@ -252,13 +250,10 @@ W.replayQueue = () => W.state.moments.filter((m) => m.question && !m.answer_tran
 W.bus.on("event", onEvent);
 W.bus.on("start", () => {
   Object.assign(interview, { pending: null, analyzing: false, lastAnalyze: -Infinity, lastQuestion: -Infinity });
-  interview.heard = false;
-  W.state.timers.push(setInterval(() => { askPending(); respondToSpeech(); }, 250));
+  W.state.timers.push(setInterval(askPending, 250));
   W.setBanner(IDLE_BANNER, false);
   greet();
 });
-W.bus.on("speech", (segment) => {
-  if (W.state.mode === "idle" && segment.text.split(/\s+/).length >= 3) interview.heard = true;
-});
+
 W.bus.on("pause", (paused) => { if (paused) W.skipQuestion(); });
 W.$("skipBtn").addEventListener("click", W.skipQuestion);

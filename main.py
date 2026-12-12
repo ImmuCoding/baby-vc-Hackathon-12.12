@@ -12,7 +12,7 @@ from pathlib import Path
 import httpx
 from dotenv import dotenv_values, load_dotenv
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -109,6 +109,14 @@ class FinishIn(BaseModel):
     transcript: list[dict] = Field(default_factory=list, max_length=20000)
 
 
+class ChatIn(BaseModel):
+    session_id: str
+    message: str = Field(min_length=1, max_length=6000)
+    history: list[dict] = Field(default_factory=list, max_length=30)
+    frames: list[str] = Field(default_factory=list, max_length=2)
+    knowledge_map: list[dict] = Field(default_factory=list, max_length=500)
+
+
 def ask_claude(fn, *args):
     """Run a Claude call and turn any failure into a short message for the UI."""
     refresh_keys()
@@ -191,6 +199,27 @@ def download(session_id: str, name: str):
     if name not in ("skill_card.md", "dataset.json") or not path.is_file():
         raise HTTPException(404, "Not available yet")
     return FileResponse(path, filename=name)
+
+
+@app.post("/chat")
+def chat(body: ChatIn):
+    path = session_dir(body.session_id)
+    payload = body.model_dump()
+    if MOCK:
+        return StreamingResponse(iter([mock.chat(payload)]), media_type="text/plain")
+    session = read_json(path / "session.json")
+    chunks = ai.chat_stream(session, frame_files(path, body.frames), payload)
+    # Wait for the first words here, so failures become a proper error message.
+    first = ask_claude(next, chunks, "")
+
+    def reply():
+        yield first
+        try:
+            yield from chunks
+        except Exception as error:
+            log.warning("Chat stream stopped: %s", type(error).__name__)
+
+    return StreamingResponse(reply(), media_type="text/plain; charset=utf-8")
 
 
 @app.get("/")

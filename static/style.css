@@ -113,3 +113,9 @@ footer span { font-weight:500; font-size:15px; }
   .banner { font-size:22px; }
   footer { padding:10px 20px 20px; }
 }
+
+.why { margin:6px 0 0; color:var(--dim); font-size:12px; max-width:70ch; }
+.why:empty { display:none; }
+#voiceState { min-width:84px; text-align:center; }
+.line.ai { font-weight:600; }
+#transcript { height:220px; }

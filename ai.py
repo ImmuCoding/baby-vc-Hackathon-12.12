@@ -89,6 +89,25 @@ def review_answer(session, payload):
     return call(prompts.ANSWER_REVIEW, content, schema=prompts.ANSWER_SCHEMA, timeout=30.0, fast=True)
 
 
+def chat_stream(session, frame_paths, payload):
+    """Yields the spoken reply as it is written, so the voice can start early."""
+    content = [image_block(p) for p in frame_paths]
+    content.append({"type": "text", "text": (
+        f"Task: {session['task']}\nExpert: {session['expert_role']}, {session['experience_years']} years\n"
+        f"Already captured: {json.dumps(payload['knowledge_map'])}\n"
+        f"Conversation so far (oldest first): {json.dumps(payload['history'])}\n"
+        f"The expert just said:\n<expert>\n{payload['message']}\n</expert>\nReply out loud."
+    )})
+    extra = {"output_config": {"effort": "low"}} if "haiku-4-5" not in MODEL else {}
+    if MODEL == "claude-sonnet-5-5":
+        extra["thinking"] = {"type": "between_tools"}  # no thinking pause before speaking
+    with client().with_options(timeout=30.0).beta.messages.stream(
+        model=MODEL, max_tokens=600, system=prompts.CHAT,
+        messages=[{"role": "user", "content": content}], **extra,
+    ) as stream:
+        yield from stream.text_stream
+
+
 def replay_plan(session, payload):
     content = (
         f"Task: {session['task']}\nLogged moments:\n{json.dumps(payload['moments'])}\n"
